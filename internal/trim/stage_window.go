@@ -49,8 +49,14 @@ func (logWindow) Apply(u Unit, text string) (string, bool) {
 	if len(runs) == 0 {
 		return "", false
 	}
+	// Size the output exactly: a window keeps a small part of a long log, so growing to len(text) would allocate
+	// (and later collect) the whole input again on every cold region.
+	size := len(text)
+	for _, r := range runs {
+		size -= runBytes(lines, r) - markerLen(r.b-r.a, errs) - 1
+	}
 	var b strings.Builder
-	b.Grow(len(text))
+	b.Grow(size)
 	at := 0
 	for _, r := range runs {
 		for i := at; i < r.a; i++ {

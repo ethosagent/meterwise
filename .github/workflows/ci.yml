@@ -91,6 +91,8 @@ jobs:
     # Proves "tests need no external network": the module cache is downloaded on the host,
     # then the tests run in a container with --network none. Database tests are not run
     # here (CI is unset inside the container, so pgtest skips); the gate job runs them.
+    # -short, as in the test gate: wall-clock timing tests (nonet.SkipTiming) run only in the
+    # serial bench gate, never next to every other package (decision in c42ce53).
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -103,4 +105,4 @@ jobs:
             -v "$PWD:/src" -v "$(go env GOMODCACHE):/go/pkg/mod:ro" -w /src \
             -e GOFLAGS=-mod=readonly -e GOTOOLCHAIN=local \
             "golang:$(sed -n 's/^toolchain go\([0-9.]*\).*/\1/p' go.mod)" \
-            go test -tags=offline -count=1 ./...
+            go test -tags=offline -short -count=1 ./...

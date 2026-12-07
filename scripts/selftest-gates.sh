@@ -35,6 +35,12 @@ strip_store_inputs() {
   git add -A && git -c user.name=selftest -c user.email=selftest@example.test commit -q --amend --no-edit
 }
 
+# show_failures prints the failure lines of the scratch copy's full gate logs: the gate output keeps only the
+# last lines of a log, and those can all be "! SKIP" notices that hide the failing test.
+show_failures() {
+  grep -hE -- '--- FAIL|^FAIL|panic:|^✗ ' "$W"/.logs/*.log 2>/dev/null | head -n 20 | sed 's/^/      log: /' || true
+}
+
 # run_case KIND GATE NAME EXPECT MUTATION [ENV...]   KIND: red|control
 run_case() {
   local kind="$1" gate="$2" name="$3" expect="$4" mut="$5"; shift 5
@@ -50,10 +56,10 @@ run_case() {
   if [ -n "${POST:-}" ] && ! (cd "$W" && "$POST"); then echo "✗ POSTCHECK FAILED [$gate] $name ($POST)"; bad=$((bad + 1)); return; fi
   if [ "$kind" = red ]; then
     if [ "$rc" -ne 0 ] && grep -qF -- "$expect" <<<"$out"; then echo "✓ RED     [$gate] $name"; pass=$((pass + 1))
-    else echo "✗ NOT RED [$gate] $name  (rc=$rc, wanted output containing: $expect)"; echo "$out" | tail -n 8 | sed 's/^/      /'; bad=$((bad + 1)); fi
+    else echo "✗ NOT RED [$gate] $name  (rc=$rc, wanted output containing: $expect)"; echo "$out" | tail -n 8 | sed 's/^/      /'; show_failures; bad=$((bad + 1)); fi
   else
     if [ "$rc" -eq 0 ] && grep -qF -- "$expect" <<<"$out"; then echo "✓ GREEN   [$gate] $name"; pass=$((pass + 1))
-    else echo "✗ NOT GREEN [$gate] $name  (rc=$rc, wanted output containing: $expect)"; echo "$out" | tail -n 8 | sed 's/^/      /'; bad=$((bad + 1)); fi
+    else echo "✗ NOT GREEN [$gate] $name  (rc=$rc, wanted output containing: $expect)"; echo "$out" | tail -n 8 | sed 's/^/      /'; show_failures; bad=$((bad + 1)); fi
   fi
 }
 red() { run_case red "$@"; }
@@ -184,7 +190,7 @@ green arch "clean tree" "all gates passed" nop
 m_testfail() { gofile internal/config/bad_test.go <<<'package config_test
 import "testing"
 func TestBroken(t *testing.T) { t.Fatal("seeded failure") }'; }
-m_cov() { { echo 'package config'; echo 'func Big(n int) int {'; for i in $(seq 1 600); do echo "	if n == $i { return $i }"; done; echo '	return 0'; echo '}'; } >internal/config/big.go; }
+m_cov() { { echo 'package config'; echo 'func Big(n int) int {'; for i in $(seq 1 5000); do echo "	if n == $i { return $i }"; done; echo '	return 0'; echo '}'; } >internal/config/big.go; }
 red test "failing test" "seeded failure" m_testfail
 red test "coverage below the floor" "below 75%" m_cov
 green test "no database reachable, local: skip is loud" "! SKIP test TestConfiguredDatabaseIsReachable" nop PATH="$STUBS:$PATH" TEST_DATABASE_URL= CI= COVERAGE_MIN=1

@@ -81,14 +81,3 @@ func sameTemplate(a, b string) bool {
 	}
 	return i == len(a) && j == len(b)
 }
-
-// substance counts the bytes of s that are not whitespace.
-func substance(s string) int {
-	n := 0
-	for i := 0; i < len(s); i++ {
-		if c := s[i]; c != ' ' && c != '\t' && c != '\r' {
-			n++
-		}
-	}
-	return n
-}
