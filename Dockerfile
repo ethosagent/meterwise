@@ -40,7 +40,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags 
     -o /out/clerkmock-serve ./cmd/clerkmock-serve
 
 # Targets `dev` and `clerkmock` are for `make up` only (docker-compose.yml, profile app). Non-root uid 10001.
-FROM alpine:3.24 AS dev
+FROM alpine:3.25 AS dev
 RUN apk add --no-cache ca-certificates && adduser -D -u 10001 meterwise && mkdir /ca && chown meterwise /ca
 COPY --from=build /out/meterwised /app/meterwised
 COPY --from=web-dev /web/dist /app/web
@@ -52,7 +52,7 @@ HEALTHCHECK --interval=5s --timeout=3s --retries=20 CMD wget -qO- http://127.0.0
 ENTRYPOINT ["/app/dev-entrypoint.sh"]
 CMD ["serve"]
 
-FROM alpine:3.24 AS clerkmock
+FROM alpine:3.25 AS clerkmock
 RUN adduser -D -u 10001 meterwise && mkdir /ca && chown meterwise /ca
 COPY --from=build-mock /out/clerkmock-serve /app/clerkmock-serve
 USER meterwise
