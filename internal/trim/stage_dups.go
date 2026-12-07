@@ -25,10 +25,24 @@ func (dupLines) Apply(_ Unit, text string) (string, bool) {
 	if len(lines) < dupMinRuns {
 		return "", false
 	}
+	// Find the first run before building anything: most output has none, and copying it all only to report
+	// "unchanged" would allocate the whole text on every region.
+	first, off := -1, 0
+	for i := range lines {
+		if _, runs := dupRunAt(lines, i); runs > 0 {
+			first = i
+			break
+		}
+		off += len(lines[i]) + 1
+	}
+	if first < 0 {
+		return "", false
+	}
 	var b strings.Builder
 	b.Grow(len(text))
+	b.WriteString(text[:off])
 	changed := false
-	for i := 0; i < len(lines); {
+	for i := first; i < len(lines); {
 		p, runs := dupRunAt(lines, i)
 		if runs == 0 {
 			b.WriteString(lines[i])
@@ -78,9 +92,16 @@ func dupRunAt(lines []string, i int) (period, runs int) {
 func hasText(block []string) bool {
 	n := 0
 	for _, l := range block {
-		n += substance(l)
+		// Stop at dupMinText: the answer is known, and every line is tested up to three times.
+		for i := 0; i < len(l); i++ {
+			if c := l[i]; c != ' ' && c != '\t' && c != '\r' {
+				if n++; n >= dupMinText {
+					return true
+				}
+			}
+		}
 	}
-	return n >= dupMinText
+	return false
 }
 
 func sameBlock(a, b []string) bool {
